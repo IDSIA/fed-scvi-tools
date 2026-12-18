@@ -1,0 +1,107 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "preprocessing"
+version = "1.0.0"
+description = "Flower app for federated scanpy preprocessing"
+license = "Apache-2.0"
+dependencies = [
+    "flwr[simulation]==1.23.0",
+    "numpy",
+    "pandas",
+    "scipy",
+    "anndata",
+    "scanpy",
+    "statsmodels",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]
+
+[tool.flwr.app]
+publisher = "dmalpetti"
+
+[tool.flwr.app.components]
+serverapp = "app.server_app:app"
+clientapp = "app.client_app:app"
+
+[tool.flwr.app.config]
+
+# Which step to run — one step per `flwr run`; see app/registry.py.
+# A pipeline is an ordered sequence of runs, each reading the previous output
+# (see scripts/pancreas/utils_preprocess.py).
+preprocessing_type = "hvg"
+#preprocessing_type = "filter_cells"
+#preprocessing_type = "filter_genes"
+#preprocessing_type = "normalize_total"
+#preprocessing_type = "log1p"
+#preprocessing_type = "scale"
+
+# folders
+client_folder_path = "data_federated/data_client_{partition_id}"
+server_folder_path = "data_federated/data_server"
+
+# anndata
+input_adata_file  = "train_harmonized.h5ad"
+output_adata_file = "train_preprocessed.h5ad"
+
+# The validation file goes through the same steps as the training file, so that
+# the two stay comparable (cell filtering is the exception — it never drops
+# evaluation cells). Set valid_adata_file = "" for a pipeline without one.
+valid_adata_file  = "valid_harmonized.h5ad"
+valid_output_file = "valid_preprocessed.h5ad"
+
+# single metadata file — written by the harmonization app, updated here
+metadata_file = "metadata.json"
+
+# Step parameters.  Flower rejects a --run-config key that is not declared
+# here, so every parameter a step can take has to appear below; an empty string
+# means "not set" and the step skips that option.
+
+# filter_cells (scanpy.pp.filter_cells)
+min_genes  = 200
+max_genes  = 7000
+min_counts = ""
+max_counts = ""
+
+# filter_genes (scanpy.pp.filter_genes) — exactly one threshold at a time
+min_cells = 3
+max_cells = ""
+
+# normalize_total (scanpy.pp.normalize_total)
+target_sum = 10000.0
+exclude_highly_expressed = false
+max_fraction = 0.05
+
+# log1p (scanpy.pp.log1p) — empty = natural log
+log1p_base = ""
+
+# hvg (scanpy.pp.highly_variable_genes)
+n_top_genes = 2000
+hvg_batch_key = ""  # obs column with the batch; empty = pooled selection, as scanpy without batch_key
+hvg_flavor = "seurat"  # "seurat" or "cell_ranger", as in scanpy
+hvg_n_bins = 20
+
+# scale (scanpy.pp.scale)
+zero_center = true
+max_value = ""
+
+[tool.flwr.federations.local-simulation]
+options.num-supernodes = 7
+
+# The preprocessing steps run one supernode per client, so a dataset with a
+# different client count needs its own federation here — the same sections the
+# training app declares.
+[tool.flwr.federations.local-simulation-2]
+options.num-supernodes = 2
+
+[tool.flwr.federations.local-simulation-3]
+options.num-supernodes = 3
+
+[tool.flwr.federations.local-simulation-4]
+options.num-supernodes = 4
+
+[tool.flwr.federations.local-simulation-6]
+options.num-supernodes = 6

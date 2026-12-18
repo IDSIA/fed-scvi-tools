@@ -1,0 +1,89 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "harmonization"
+version = "1.0.0"
+description = "Flower app for federated gene-set harmonization"
+license = "Apache-2.0"
+dependencies = [
+    "flwr[simulation]==1.23.0",
+    "numpy",
+    "pandas",
+    "anndata",
+    "scipy",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]
+
+[tool.flwr.app]
+publisher = "dmalpetti"
+
+[tool.flwr.app.components]
+serverapp = "app.server_app:app"
+clientapp = "app.client_app:app"
+
+[tool.flwr.app.config]
+
+# ---------------------------------------------------------------------------
+# Harmonization strategy
+#   intersection      — keep only genes present in ALL clients (strictest)
+#   union_zeros       — keep genes present in ANY client; missing → 0
+#   union_threshold   — keep genes present in ≥ min_clients_fraction of clients
+# ---------------------------------------------------------------------------
+harmonization_strategy = "intersection"
+#harmonization_strategy = "union_zeros"
+#harmonization_strategy = "union_threshold"
+
+# Used only when harmonization_strategy = "union_threshold"
+# 0.0 = full union, 1.0 = strict intersection
+min_clients_fraction = 0.8
+
+# ---------------------------------------------------------------------------
+# Folder layout (mirror the preprocessing app)
+# ---------------------------------------------------------------------------
+client_folder_path = "data_federated/data_client_{partition_id}"
+server_folder_path = "data_federated/data_server"
+
+# Input: same raw file the preprocessing app would read
+input_adata_file  = "train.h5ad"
+
+# Output: feed this into the preprocessing app as input_adata_file
+output_adata_file = "train_harmonized.h5ad"
+
+# Validation file, harmonized to the same gene set (empty = no validation file)
+valid_adata_file  = "valid.h5ad"
+valid_output_file = "valid_harmonized.h5ad"
+
+# Global metadata file written by this app (server + every client)
+# Contains genes, cell_types, batch_labels, n_genes, n_cell_types, etc.
+metadata_file = "metadata.json"
+
+# obs column names for categorical metadata collection. Override them per dataset
+# in the run config — these defaults are the pancreas reference file's.
+# batch_col may hold several values per client. Set either to "" when the dataset
+# has no such column: batch_col = "" labels each client with its partition_id.
+# A column that is named but absent is an error, so that a typo or a dataset with
+# different column names fails here rather than several steps later.
+cell_type_col = "celltype"
+batch_col     = "tech"
+
+[tool.flwr.federations.local-simulation]
+options.num-supernodes = 7
+
+# The preprocessing steps run one supernode per client, so a dataset with a
+# different client count needs its own federation here — the same sections the
+# training app declares.
+[tool.flwr.federations.local-simulation-2]
+options.num-supernodes = 2
+
+[tool.flwr.federations.local-simulation-3]
+options.num-supernodes = 3
+
+[tool.flwr.federations.local-simulation-4]
+options.num-supernodes = 4
+
+[tool.flwr.federations.local-simulation-6]
+options.num-supernodes = 6

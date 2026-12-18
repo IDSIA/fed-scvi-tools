@@ -1,0 +1,13 @@
+# the dataset and the results stay local
+data/uva/*
+!data/uva/.gitkeep
+experiments/
+
+# temporary federated learning state
+optuna_metrics/
+.preprocessing_done
+.preprocessing_lock
+
+__pycache__/
+*.py[cod]
+*.h5ad
