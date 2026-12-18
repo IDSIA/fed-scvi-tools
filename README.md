@@ -48,3 +48,19 @@ The sites held out are coronary and Smart-seq2. To choose others:
 `UVA_HOLDOUT_TISSUE=femoral UVA_HOLDOUT_PLATFORM=Cel-seq2 bash scripts/uva/run_all.sh --holdout`
 
 Quick check first: `bash scripts/uva/run_all.sh --holdout 3`
+
+## License
+
+BSD 3-Clause, see [LICENSE](LICENSE).
+
+## Funding
+
+<img src="docs/eu_emblem.svg" alt="Flag of the European Union" width="90">
+
+NextGen has received funding from the European Union's Horizon Europe research and innovation programme under
+grant agreement No 101136962. The Swiss associated partners of NextGen were funded by the Swiss State Secretariat
+for Education, Research and Innovation (SERI).
+
+Funded by the European Union. Views and opinions expressed are however those of the author(s) only and do not
+necessarily reflect those of the European Union or the European Health and Digital Executive Agency (HaDEA).
+Neither the European Union nor the granting authority can be held responsible for them.
