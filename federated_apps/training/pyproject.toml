@@ -1,0 +1,140 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "training"
+version = "1.0.0"
+description = "Flower app for federated scvi-tools training (scVI, scANVI, ...)"
+license = "Apache-2.0"
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]
+
+[tool.flwr.app]
+publisher = "dmalpetti"
+
+[tool.flwr.app.components]
+serverapp = "app.server_app:app"
+clientapp = "app.client_app:app"
+
+[tool.flwr.app.config]
+
+# Which architecture to train — see app/registry.py for the available ones
+model_type = "scvi"
+#model_type = "scanvi"
+#model_type = "multivi"
+
+# Main simulation parameters
+num_rounds = 3
+num_local_epochs = 3
+
+# Early stopping: stop training when validation loss plateau is detected
+# Set patience = 0 to disable early stopping
+early_stopping_patience   = 3    # number of rounds without improvement before stopping
+early_stopping_min_delta  = 0.01 # minimum improvement to reset patience counter
+early_stopping_min_rounds = 1    # warmup: rounds before early stopping is considered
+
+client_folder_path = "data_federated/data_client_{partition_id}"
+server_folder_path = "data_federated/data_server"
+
+output_model_path = "model_federated/output"
+metadata_file = "metadata.json"
+
+# Where each architecture finds its variables in the AnnData.
+# Empty = the architecture's own default: batch_key "tech" for scVI/scANVI and
+# "batch" for TOTALVI, labels_key "celltype", counts layer "counts",
+# protein_obsm_key "protein_counts".
+batch_key = ""
+labels_key = ""
+counts_layer = ""
+protein_obsm_key = ""
+unlabeled_category = "unknown"
+
+# MultiVI only: obs column saying which modalities a cell carries
+# ("paired" / "expression" / "accessibility"), used as an extra covariate in
+# mosaic runs. Empty = every cell is paired, no extra covariate.
+modality_key = ""
+loss_plot_path = "loss_plot.png"
+loss_numpy_path = ""
+loss_json_path = ""
+metrics_dir = "optuna_metrics"  # where validation_loss.txt/current_round.txt are written for Optuna polling
+
+# Model architecture parameters (scVI / scANVI; TOTALVI takes n_latent/n_layers/n_hidden only)
+use_layer_norm = "both"
+use_batch_norm = "none"
+encode_covariates = true
+dropout_rate = 0.2
+n_layers = 0   # 0 = use scvi-tools' own default
+n_latent = 0   # 0 = use scvi-tools' own default
+n_hidden = 0   # 0 = use scvi-tools' own default
+
+# Data file names (override for datasets that skip preprocessing)
+train_file = "train_preprocessed.h5ad"
+valid_file = "valid_preprocessed.h5ad"
+
+# MultiVI only; empty = scvi-tools' own default
+modality_weights = ""   # "equal" | "cell" | "universal"
+modality_penalty = ""   # "Jeffreys" | "MMD" | "None"
+gene_likelihood  = ""   # "zinb" | "nb" | "poisson"
+
+# Strategy selection: "fedavg" or "fedadam"
+# FedProx is FedAvg with mu > 0 (proximal term applied client-side)
+strategy_type = "fedavg"
+mu = 0.1
+
+# Local (client) learning rate; 0 = model default (TOTALVI 4e-3, scVI/scANVI 1e-3)
+client_lr = 0.0
+
+# Save the global model every N rounds as <output_model_path>_roundNNNN (0 = only the final model)
+checkpoint_every = 0
+
+# FedAdam server-side optimizer (only used when strategy_type = "fedadam")
+eta   = 0.001
+beta_1 = 0.9
+beta_2 = 0.99
+tau   = 1e-9
+adam_skip_buffers = false  # true: server Adam only on trainable params, buffers (BatchNorm stats) take the FedAvg value
+
+# KL weight schedule across rounds
+# -1 = legacy: scvi-tools warmup restarts inside every round (weight never reaches 1)
+#  0 = KL weight 1 from round 1;  N = linear 0 -> 1 over the first N rounds
+kl_warmup_rounds = -1
+
+# Random seed for scANVI initialization (ensures reproducibility across runs)
+seed = 42
+seed_per_round = false  # true: client seed = seed + 1000*round + client_id (new split/minibatch order each round)
+
+# Secure aggregation (SecAgg+). Off by default: it costs a round trip per stage
+# and quantises the updates to fixed point (~1e-3 relative). Flower wires it only
+# to its pre-Message API, so app/secagg.py adapts it. reconstruction_threshold
+# must be below num_shares.
+# DataLoader worker processes per client. >0 forks from a multi-threaded Ray
+# actor and can deadlock (client stops replying, run hangs); 0 cannot. The
+# default keeps the historical value so runs already in flight are unchanged.
+dataloader_workers = 4
+use_secagg = false
+num_shares = 3
+reconstruction_threshold = 2
+
+[tool.flwr.federations]
+default = "local-simulation"
+
+[tool.flwr.federations.local-simulation]
+options.num-supernodes = 7  # Number of clients in the simulation
+options.backend.client-resources.num-cpus = 2
+options.backend.client-resources.num-gpus = 0.5
+
+[tool.flwr.federations.local-simulation-3]
+options.num-supernodes = 3  # 3-client simulations (BMMC CITE-seq and Multiome)
+options.backend.client-resources.num-cpus = 2
+options.backend.client-resources.num-gpus = 0.3  # 3 clients in parallel on one GPU (TOTALVI training is CPU-bound, GPU ~10%)
+
+[tool.flwr.federations.local-simulation-4]
+options.num-supernodes = 4  # 4-client simulations (e.g. BMMC NeurIPS 2021)
+options.backend.client-resources.num-cpus = 2
+options.backend.client-resources.num-gpus = 0.5
+[tool.flwr.federations.local-simulation-6]
+options.num-supernodes = 6  # pancreas with one technology held out as the validation set
+options.backend.client-resources.num-cpus = 2
+options.backend.client-resources.num-gpus = 0.3

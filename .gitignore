@@ -1,0 +1,13 @@
+data/
+experiments/
+optuna_metrics/
+.preprocessing_done
+.preprocessing_lock
+*.h5ad
+*.h5
+*.pt
+*.ckpt
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.DS_Store
